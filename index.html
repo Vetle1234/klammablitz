@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Blitz har klamma blitz har klamma</title>
+  <meta name="description" content="Låst side med nedtelling til 20. november kl. 20:00 Europe/Oslo + Dino-lignende spill som starter automatisk. Strobe/party-lys og enkel konfig i KODEN for egne bilder (spiller, hindre, bakgrunn)." />
+  <style>
+    /* --- Base layout (låst) --- */
+    :root{
+      --glass: rgba(255,255,255,.10);
+      --stroke: rgba(255,255,255,.25);
+      --text: #ffffff;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, Helvetica, Arial;
+      color: var(--text); background:#000; overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:manipulation;
+    }
+    .wrap{position:relative; display:grid; grid-template-rows:auto 1fr; min-height:100dvh; padding:16px; gap:12px}
+    .card{background:var(--glass); border:1px solid var(--stroke); border-radius:20px; padding:12px; backdrop-filter: blur(10px) saturate(120%)}
+
+    header{display:flex; justify-content:center; align-items:center}
+    .title{font-weight:900; letter-spacing:.04em; text-transform:uppercase; opacity:.95}
+
+    .timer{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
+    .unit{background:rgba(0,0,0,.35); border:1px solid var(--stroke); border-radius:16px; padding:10px; text-align:center}
+    .label{opacity:.85; font-size:12px; letter-spacing:.12em; text-transform:uppercase}
+    .value{font-weight:900; font-size:clamp(28px,7vw,72px); line-height:1; margin-top:4px; font-variant-numeric:tabular-nums}
+
+    .game-wrap{display:grid; grid-template-rows:auto 1fr; gap:8px}
+    .hint{text-align:center; opacity:.9; font-size:14px; text-shadow:0 2px 8px rgba(0,0,0,.6)}
+    canvas#game{width:100%; height:45vh; max-height:60svh; background:transparent; border-radius:16px; border:1px solid var(--stroke); touch-action:manipulation}
+
+    .sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0}
+
+    /* --- STROBE PARTY BACKGROUND --- */
+    .strobe{position:fixed; inset:0; overflow:hidden; z-index:-1; background:#000}
+    .strobe .beam{position:absolute; width:120vmax; height:120vmax; top:50%; left:50%; transform:translate(-50%,-50%);
+      filter: blur(60px) saturate(160%); opacity:.85; mix-blend-mode: screen;
+      background: conic-gradient(from 0deg, #ff0055 0%, #ffdd00 25%, #00ff99 50%, #00aaff 75%, #b388ff 100%);
+      animation: spin 24s linear infinite, pulse 1s ease-in-out infinite;
+    }
+    .strobe .blob{position:absolute; border-radius:50%; filter: blur(50px); opacity:.6; mix-blend-mode: screen;
+      width:40vmax; height:40vmax; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.8), rgba(255,255,255,0) 60%);
+      animation: drift var(--dur,18s) ease-in-out infinite alternate, hue 16s linear infinite;
+    }
+    .strobe .blob.b1{top:-10vmax; left:-5vmax}
+    .strobe .blob.b2{bottom:-12vmax; right:-8vmax}
+    .strobe .blob.b3{top:10vmax; right:30vmax}
+    @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+    @keyframes pulse{0%{opacity:.45} 50%{opacity:.95} 100%{opacity:.45}}
+    @keyframes drift{from{transform:translate(0,0) scale(1)} to{transform:translate(10vmax,-6vmax) scale(1.25)}}
+    @keyframes hue{to{filter:hue-rotate(360deg)}}
+    [data-strobe="off"] .strobe{display:none}
+  </style>
+</head>
+<body data-strobe="on">
+  <!-- Animated party lights background -->
+  <div class="strobe" aria-hidden="true">
+    <div class="beam"></div>
+    <div class="blob b1" style="--dur:16s"></div>
+    <div class="blob b2" style="--dur:22s"></div>
+    <div class="blob b3" style="--dur:18s"></div>
+  </div>
+
+  <div class="wrap">
+    <div class="card" aria-label="Nedtelling">
+      <header><div class="title">ax dekkslipp</div></header>
+      <section aria-live="polite" aria-atomic="true">
+        <div class="timer" id="timer">
+          <div class="unit"><div class="label">Dager</div><div class="value" id="days">00</div></div>
+          <div class="unit"><div class="label">Timer</div><div class="value" id="hours">00</div></div>
+          <div class="unit"><div class="label">Minutter</div><div class="value" id="minutes">00</div></div>
+          <div class="unit"><div class="label">Sekunder</div><div class="value" id="seconds">00</div></div>
+        </div>
+        <p class="sr-only" id="a11yText" aria-live="assertive"></p>
+      </section>
+    </div>
+
+    <div class="card game-wrap" aria-label="Spill">
+      <div class="hint">blitz har klammaaaaaaa <b>aiiids hiv knullesyken</b> gonoreeeeee.</div>
+      <h3> send screen av 10k poengscore for å vite dekknavn+ motta valgfritt plagg</h3>
+      <canvas id="game" width="1400" height="360"></canvas>
+    </div>
+  </div>
+
+  <script>
+    // =====================
+    // 🔧 ENKEL KONFIG I KODEN (REDIGER HER)
+    // =====================
+    const CONFIG = {
+      strobeOn: true,
+      playerUrl: "beite.jpg", // f.eks. "./min-spiller.png"
+      playerSize: { w: 90, h: 72 },
+      obstacleUrls: [
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzi-mCNMlehD1BlIaFtgAjyC-miPPR1Xbhbg&s",
+  "https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Pr%C3%A9servatif_enroul%C3%A9.jpg/250px-Pr%C3%A9servatif_enroul%C3%A9.jpg",
+  "https://www.nosmoke.no/users/pgvgbestp_mystore_no/images/hOKTL_EPOK_EPOK_-_No23_Mountain_Storm_S7_1.jpg",
+  "https://mack.no/wp-content/uploads/Mack-Isbjorn-LITE-050can.png",
+  "https://sykepleien.no/sites/default/files/styles/media_image/public/2025-05/ntb_q_yrb8lgcpk.jpg?h=56d0ca2e&itok=-JxlOdAj",
+  "https://images.squarespace-cdn.com/content/v1/6308e23153f8ef5115eefef7/1665498760998-O56R4DBQUX6L9DKYRML2/l-acoustics-ks28.png?format=1500w"
+ 
+],
+      // 👇 NYTT: tving hindrene til fast størrelse uansett hvor stort bildet er
+      obstacleSize: { w: 90, h: 80 },
+      backgroundUrl: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSSGJmuui4sBszrLrs1Ni5WfuHgX6_5D_hCSA&s",
+      backgroundCover: true
+    };
+
+    // ===================== Nedtelling (låst) =====================
+    const pad2 = n => String(n).padStart(2,'0');
+    const elDays = document.getElementById('days');
+    const elHours = document.getElementById('hours');
+    const elMinutes = document.getElementById('minutes');
+    const elSeconds = document.getElementById('seconds');
+    const elA11y = document.getElementById('a11yText');
+
+    function nextNov20At20Oslo(){
+      const now = new Date();
+      const y = (now.getMonth()>10 || (now.getMonth()===10 && now.getDate()>20)) ? now.getFullYear()+1 : now.getFullYear();
+      const wall = new Date(Date.UTC(y, 10, 20, 20, 0, 0));
+      const fmt = new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Oslo', hour12:false, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'});
+      const parts = Object.fromEntries(fmt.formatToParts(wall).map(p=>[p.type,p.value]));
+      const z = new Date(Date.UTC(parts.year, parts.month-1, parts.day, parts.hour, parts.minute, parts.second));
+      const intended = Date.UTC(y, 10, 20, 20, 0, 0);
+      const diff = intended - Date.UTC(parts.year, parts.month-1, parts.day, parts.hour, parts.minute, parts.second);
+      z.setUTCSeconds(z.getUTCSeconds()+Math.round(diff/1000));
+      return z;
+    }
+
+    const TARGET = nextNov20At20Oslo();
+
+    function formatA11y(ms){
+      const t = Math.max(0, ms);
+      const s = Math.floor(t/1000);
+      const d = Math.floor(s/86400);
+      const h = Math.floor((s%86400)/3600);
+      const m = Math.floor((s%3600)/60);
+      const sec = s%60;
+      return `${d} dager, ${h} timer, ${m} minutter og ${sec} sekunder igjen`;
+    }
+
+    function updateCountdown(){
+      const diff = TARGET - new Date();
+      const ms = Math.max(0, diff);
+      const s = Math.floor(ms/1000);
+      const d = Math.floor(s/86400);
+      const h = Math.floor((s%86400)/3600);
+      const m = Math.floor((s%3600)/60);
+      const sec = s%60;
+      elDays.textContent = pad2(d);
+      elHours.textContent = pad2(h);
+      elMinutes.textContent = pad2(m);
+      elSeconds.textContent = pad2(sec);
+      elA11y.textContent = formatA11y(ms);
+    }
+
+    setInterval(updateCountdown, 1000); updateCountdown();
+
+    // ===================== Asset loader =====================
+    function loadImage(url){
+      return new Promise((resolve,reject)=>{
+        if(!url){ resolve(null); return; }
+        const img = new Image();
+        img.onload = ()=> resolve(img);
+        img.onerror = ()=> reject(new Error('Kunne ikke laste bilde: '+url));
+        img.src = url;
+      });
+    }
+
+    // ===================== Spillet =====================
+    const cvs = document.getElementById('game');
+    const ctx = cvs.getContext('2d');
+    let playerImg=null, obstacleImgs=[], bgImg=null;
+
+    const g = 0.5; const groundY = cvs.height - 48; let speed = 6;
+    let player = { x: 100, y: groundY-54, w:54, h:54, vy:0, onGround:true };
+    let obstacles = []; let spawnTimer=0; let score=0; let hiscore = Number(localStorage.getItem('hiscore_kiosk')||0); let alive=true;
+
+    function applyConfigSizes(){
+      if(CONFIG.playerSize && Number(CONFIG.playerSize.w) && Number(CONFIG.playerSize.h)){
+        player.w = Number(CONFIG.playerSize.w); player.h = Number(CONFIG.playerSize.h); player.y = groundY - player.h;
+      }
+    }
+
+    function resetGame(){ obstacles=[]; spawnTimer=0; player.y=groundY-player.h; player.vy=0; player.onGround=true; speed=6; score=0; alive=true; }
+    function spawnObstacle(){
+      if(obstacleImgs.length){
+        const img = obstacleImgs[(Math.random()*obstacleImgs.length)|0];
+        let w, h;
+        if(CONFIG.obstacleSize && Number(CONFIG.obstacleSize.w) && Number(CONFIG.obstacleSize.h)){
+          w = Number(CONFIG.obstacleSize.w);
+          h = Number(CONFIG.obstacleSize.h);
+        } else {
+          const scale = 0.7 + Math.random()*0.6; // fallback hvis ikke oppgitt størrelse
+          w = Math.max(20, img.width*scale);
+          h = Math.max(20, img.height*scale);
+        }
+        obstacles.push({ x:cvs.width+20, y:groundY-h, w, h, img });
+      } else {
+        const h = 40 + Math.random()*44; const w = 22 + Math.random()*34;
+        obstacles.push({ x:cvs.width+20, y:groundY-h, w, h, img:null });
+      }
+    }
+
+    function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+    function jump(){ if(!alive) return; if(player.onGround){ player.vy = -13.5; player.onGround=false; }}
+
+    function update(){ if(!alive) return; player.vy += g; player.y += player.vy; if(player.y >= groundY-player.h){ player.y = groundY-player.h; player.vy=0; player.onGround=true; }
+      spawnTimer -= 1; if(spawnTimer<=0){ spawnObstacle(); spawnTimer = 60 + Math.random()*60; }
+      obstacles.forEach(o=> o.x -= speed); obstacles = obstacles.filter(o=> o.x+o.w>0);
+      for(const o of obstacles){ if(rectsOverlap(player,o)){ alive=false; if(score>hiscore){ hiscore=score; localStorage.setItem('hiscore_kiosk', String(hiscore)); } break; }
+      }
+      score += 1; if(score%220===0) speed += 0.5; }
+
+    function draw(){
+      ctx.clearRect(0,0,cvs.width,cvs.height);
+      if(bgImg){
+        if(CONFIG.backgroundCover){
+          const rCanvas = cvs.width / cvs.height; const rImg = bgImg.width / bgImg.height; let w,h,x,y;
+          if(rImg > rCanvas){ h = cvs.height; w = h * rImg; x = (cvs.width - w)/2; y = 0; }
+          else { w = cvs.width; h = w / rImg; x = 0; y = (cvs.height - h)/2; }
+          ctx.drawImage(bgImg, x, y, w, h);
+        } else { ctx.drawImage(bgImg, 0, 0, cvs.width, cvs.height); }
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.moveTo(0, groundY+0.5); ctx.lineTo(cvs.width, groundY+0.5); ctx.stroke();
+      obstacles.forEach(o=>{ if(o.img){ ctx.drawImage(o.img,o.x,o.y,o.w,o.h); } else { ctx.fillStyle='rgba(255,255,255,.95)'; ctx.fillRect(o.x,o.y,o.w,o.h);} });
+      if(playerImg){ ctx.drawImage(playerImg, player.x, player.y, player.w, player.h); } else { ctx.fillStyle='#fff'; ctx.fillRect(player.x, player.y, player.w, player.h); }
+      ctx.fillStyle = 'white'; ctx.font = '35px system-ui'; ctx.fillText(`Score: ${score}`, 16, 24); ctx.fillText(`Best: ${hiscore}`, 16, 44);
+      if(!alive){ ctx.fillText('bruhbruhbruh', cvs.width/2-160, cvs.height/2); }
+    }
+
+    function loop(){ update(); draw(); requestAnimationFrame(loop); }
+
+    function handlePress(){ if(!alive){ resetGame(); alive=true; return; } jump(); }
+    window.addEventListener('pointerdown', handlePress, {passive:true});
+    window.addEventListener('keydown', (e)=>{ if(e.code==='Space' || e.code==='ArrowUp'){ e.preventDefault(); handlePress(); } if(e.key && (e.key.toLowerCase()==='s')) toggleStrobe(); });
+    let lastTouch=0; window.addEventListener('touchend', (e)=>{ const now=Date.now(); if(now-lastTouch<350){ e.preventDefault(); } lastTouch=now; }, {passive:false});
+
+    function toggleStrobe(){ document.body.dataset.strobe = (document.body.dataset.strobe==='on') ? 'off' : 'on'; }
+
+    (async function init(){
+      try{
+        if(CONFIG.playerUrl){ playerImg = await loadImage(CONFIG.playerUrl); }
+        if(Array.isArray(CONFIG.obstacleUrls)){
+          const promises = CONFIG.obstacleUrls.map(u=>loadImage(u).catch(()=>null));
+          const imgs = await Promise.all(promises); obstacleImgs = imgs.filter(Boolean);
+        }
+        if(CONFIG.backgroundUrl){ bgImg = await loadImage(CONFIG.backgroundUrl); }
+        document.body.dataset.strobe = CONFIG.strobeOn ? 'on' : 'off';
+        applyConfigSizes();
+      }catch(err){ console.warn(err); }
+      resetGame(); loop();
+    })();
+  </script>
+</body>
+</html>
